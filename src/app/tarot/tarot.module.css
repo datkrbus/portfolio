@@ -12,18 +12,21 @@
   color: var(--ink);
   color-scheme: dark;
   font-family: "Noto Serif", "Times New Roman", serif;
-  /* Gỗ: ánh đèn từ trên, khe ván, vân gỗ. Ảnh tĩnh nên chỉ vẽ một lần. */
+  /* Ánh đèn và viền tối chung; chất liệu nằm trong --surface. Ảnh tĩnh, chỉ vẽ một lần. */
   background:
-    radial-gradient(
-      ellipse 90% 75% at 50% 32%,
-      rgb(255 205 140 / 20%),
-      transparent 65%
-    ),
+    radial-gradient(ellipse 90% 75% at 50% 32%, var(--light), transparent 65%),
     radial-gradient(
       ellipse 85% 85% at 50% 45%,
       transparent 45%,
-      rgb(10 4 0 / 62%)
+      rgb(0 0 0 / 58%)
     ),
+    var(--surface);
+}
+/* Nền bàn: dùng chung cho mặt bàn và ô mẫu trong bảng cài đặt */
+.surface[data-table="wood"] {
+  --ui: #2a170c;
+  --light: rgb(255 205 140 / 20%);
+  --surface:
     repeating-linear-gradient(
       0deg,
       rgb(12 5 0 / 55%) 0 2px,
@@ -33,6 +36,34 @@
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='504'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .11' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .07 0 0 0 0 .03 0 0 0 0 .01 1.9 0 0 0 -.62'/%3E%3C/filter%3E%3Crect width='900' height='504' filter='url(%23g)'/%3E%3C/svg%3E")
       0 0 / 900px 504px,
     #5a3520;
+}
+.surface[data-table="felt"] {
+  --ui: #0c2a1c;
+  --light: rgb(190 255 205 / 16%);
+  --surface:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 .07 0 0 0 0 .03 0 0 0 1.5 -.55'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23g)'/%3E%3C/svg%3E")
+      0 0 / 300px 300px,
+    #1d6043;
+}
+.surface[data-table="velvet"] {
+  --ui: #0d1733;
+  --light: rgb(150 175 255 / 20%);
+  --surface:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.003 .012' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .65 0 0 0 0 .9 .5 0 0 0 -.2'/%3E%3C/filter%3E%3Crect width='600' height='600' filter='url(%23g)'/%3E%3C/svg%3E")
+      0 0 / 600px 600px,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 .05 0 0 0 1.3 -.5'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23g)'/%3E%3C/svg%3E")
+      0 0 / 240px 240px,
+    #1c2f63;
+}
+.surface[data-table="stone"] {
+  --ui: #15171a;
+  --light: rgb(255 255 255 / 13%);
+  --surface:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .9 0 0 0 0 .92 0 0 0 0 1 .5 0 0 0 -.2'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23g)'/%3E%3C/svg%3E")
+      0 0 / 300px 300px,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='700'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.009 .016' numOctaves='5' seed='21' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .62 0 0 0 0 .66 0 0 0 0 .72 .6 0 0 0 -.24'/%3E%3C/filter%3E%3Crect width='700' height='700' filter='url(%23g)'/%3E%3C/svg%3E")
+      0 0 / 700px 700px,
+    #2b2e33;
 }
 .stage {
   position: absolute;
@@ -215,16 +246,16 @@
     sans-serif;
   color: var(--muted);
 }
-/* Chọn bộ bài */
-.decks {
+/* Nhóm nút chọn (bộ bài, ngôn ngữ) */
+.choice {
   display: flex;
   padding: 3px;
   border-radius: 999px;
   border: 1px solid rgb(216 180 106 / 45%);
-  background: #2a170c;
+  background: var(--ui);
   pointer-events: auto;
 }
-.decks button {
+.choice button {
   min-height: 34px;
   padding: 0 11px;
   border: 0;
@@ -237,9 +268,9 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.decks button[aria-pressed="true"] {
+.choice button[aria-pressed="true"] {
   background: var(--gold);
-  color: #2a170c;
+  color: #21150a;
 }
 .count {
   font-variant-numeric: tabular-nums;
@@ -253,7 +284,7 @@
   white-space: nowrap;
   border-radius: 999px;
   border: 1px solid rgb(216 180 106 / 45%);
-  background: #2a170c;
+  background: var(--ui);
   color: var(--ink);
   cursor: pointer;
   pointer-events: auto;
@@ -262,11 +293,92 @@
   justify-self: end;
 }
 .btn:hover {
-  background: #3b2212;
+  background: color-mix(in srgb, var(--ui), white 9%);
 }
 .btn[hidden] {
   display: none;
 }
+.gear {
+  position: absolute;
+  z-index: 150000;
+  top: calc(8px + env(safe-area-inset-top));
+  right: 10px;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgb(216 180 106 / 45%);
+  border-radius: 50%;
+  background: var(--ui);
+  color: var(--ink);
+  cursor: pointer;
+}
+.gear svg {
+  width: 20px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.panel {
+  position: fixed;
+  inset: calc(58px + env(safe-area-inset-top)) 10px auto auto;
+  width: min(280px, 100vw - 20px);
+  padding: 14px;
+  border: 1px solid rgb(216 180 106 / 45%);
+  border-radius: 16px;
+  background: var(--ui);
+  color: var(--ink);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 50%);
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+}
+.panel:popover-open {
+  animation: panelIn 0.18s ease-out;
+}
+@keyframes panelIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+.panel p {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.panel .choice {
+  margin-bottom: 14px;
+}
+.panel .choice button {
+  flex: 1;
+}
+.swatches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.swatches button {
+  padding: 4px 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.swatches button[aria-pressed="true"] {
+  border-color: var(--gold);
+}
+.swatches span {
+  display: block;
+  height: 52px;
+  margin-bottom: 5px;
+  border-radius: 8px;
+  background: var(--surface);
+}
+
 /* Nút cho bàn phím / trình đọc màn hình: chỉ hiện khi được focus */
 .keys {
   position: absolute;
@@ -282,7 +394,9 @@
 }
 .card:focus-visible .face,
 .btn:focus-visible,
-.decks button:focus-visible,
+.choice button:focus-visible,
+.swatches button:focus-visible,
+.gear:focus-visible,
 .close:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 3px;
@@ -432,6 +546,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .panel:popover-open,
   .dialog[open] {
     animation: none;
   }

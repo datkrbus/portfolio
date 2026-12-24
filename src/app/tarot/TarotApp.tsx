@@ -1,7 +1,18 @@
 "use client";
 
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { DECKS, DECK_IDS, imageUrl, type DeckId } from "./decks";
+import { DECKS, imageUrl } from "./decks";
+import { LANG_LABEL, TEXT, cardName, meaningText } from "./i18n";
+import {
+  DECK_IDS,
+  LANGS,
+  TABLES,
+  getSettings,
+  saveSettings,
+  useSettings,
+  type DeckId,
+  type Lang,
+} from "./settings";
 import { DECK, SOURCE, type TarotCard } from "./tarot-data";
 import { randomInt, shuffled } from "./tarot-random";
 import { TableEngine } from "./table-engine";
@@ -17,13 +28,21 @@ type Draw = {
 const ALL_IDS = DECK.map((c) => c.id);
 const BY_ID = new Map(DECK.map((c) => [c.id, c]));
 
-function CardImage({ draw, alt }: { draw: Draw; alt: string }) {
+function CardImage({
+  draw,
+  lang,
+  alt,
+}: {
+  draw: Draw;
+  lang: Lang;
+  alt: string;
+}) {
   const [failed, setFailed] = useState(false);
   const rev = draw.reversed ? "" : undefined;
   if (failed) {
     return (
       <span className={styles.fallback} data-reversed={rev}>
-        {title(draw)}
+        {cardName(draw.card, lang)}
       </span>
     );
   }
@@ -42,17 +61,51 @@ function CardImage({ draw, alt }: { draw: Draw; alt: string }) {
   );
 }
 
-const title = (d: Draw) => DECKS[d.deck].title(d.card);
-const fullName = (d: Draw) => `${title(d)}${d.reversed ? " (reversed)" : ""}`;
+const fullName = (d: Draw, lang: Lang) =>
+  `${cardName(d.card, lang)}${d.reversed ? ` (${TEXT[lang].reversed})` : ""}`;
+
+/** Nhóm nút chọn một trong nhiều. */
+function Choice<T extends string>({
+  label,
+  options,
+  value,
+  onPick,
+  name,
+}: {
+  label: string;
+  options: readonly T[];
+  value: T;
+  onPick: (v: T) => void;
+  name: (v: T) => string;
+}) {
+  return (
+    <span className={styles.choice} role="group" aria-label={label}>
+      {options.map((v) => (
+        <button
+          key={v}
+          type="button"
+          aria-pressed={v === value}
+          onClick={() => {
+            if (v !== value) onPick(v);
+          }}
+        >
+          {name(v)}
+        </button>
+      ))}
+    </span>
+  );
+}
 
 /** memo: bốc hay lật một lá chỉ render lại đúng lá đó, không phải cả 78 lá. */
 const TableCard = memo(function TableCard({
   id,
   draw,
+  lang,
   onKey,
 }: {
   id: string;
   draw: Draw | undefined;
+  lang: Lang;
   onKey: (id: string) => void;
 }) {
   return (
@@ -66,7 +119,11 @@ const TableCard = memo(function TableCard({
       className={styles.card}
       tabIndex={draw ? 0 : -1}
       aria-hidden={!draw}
-      aria-label={draw?.open ? `${fullName(draw)} — xem ý nghĩa` : "Lật lá bài"}
+      aria-label={
+        draw?.open
+          ? `${fullName(draw, lang)} — ${TEXT[lang].seeMeaning}`
+          : TEXT[lang].flip
+      }
       // Chuột/cảm ứng do TableEngine xử lý; ở đây chỉ nhận bàn phím/trình đọc màn hình.
       onClick={(e) => {
         if (e.detail === 0) onKey(id);
@@ -83,7 +140,7 @@ const TableCard = memo(function TableCard({
           <span className={`${styles.face} ${styles.back}`} />
           {draw && (
             <span className={`${styles.face} ${styles.front}`}>
-              <CardImage draw={draw} alt="" />
+              <CardImage draw={draw} lang={lang} alt="" />
             </span>
           )}
         </span>
@@ -97,11 +154,11 @@ export default function TarotApp() {
   const [drawn, setDrawn] = useState<Record<string, Draw>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [fanned, setFanned] = useState(false);
-  const [deck, setDeck] = useState<DeckId>("rws");
-  /** Mặt lưng đang thấy: chỉ đổi khi bài cũ đã gom hết vào chồng. */
-  const [back, setBack] = useState<DeckId>("rws");
-  const deckRef = useRef<DeckId>("rws");
+  const { lang, table, deck } = useSettings();
+  /** Bộ đang được gom lại khi đổi bộ: mặt lưng chỉ đổi khi bài đã vào hết chồng. */
+  const [leaving, setLeaving] = useState<DeckId | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const engine = useRef<TableEngine | null>(null);
   const backdropDown = useRef(false);
@@ -110,7 +167,7 @@ export default function TarotApp() {
     const table = new TableEngine(stageRef.current!, shuffled(ALL_IDS), {
       onDraw(id) {
         const draw = {
-          deck: deckRef.current,
+          deck: getSettings().deck,
           card: BY_ID.get(id)!,
           reversed: randomInt(2) === 1,
           open: false,
@@ -141,6 +198,10 @@ export default function TarotApp() {
     if (selected === null && dlg.open) dlg.close();
   }, [selected]);
 
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
   const tapByKey = useCallback((id: string) => engine.current?.tap(id), []);
 
   /** Gom bài, xáo lại; nếu `to` khác bộ hiện tại thì đổi sang bộ đó. */
@@ -148,11 +209,11 @@ export default function TarotApp() {
     // Úp hết bài lại trong lúc gom; khi đã vào chồng mới bỏ mặt trước đi.
     const ok = engine.current?.gather(shuffled(ALL_IDS), () => {
       setDrawn({});
-      setBack(to);
+      setLeaving(null);
     });
     if (!ok) return;
-    deckRef.current = to;
-    setDeck(to);
+    setLeaving(deck);
+    saveSettings({ deck: to });
     setDrawn((d) =>
       Object.fromEntries(
         Object.entries(d).map(([id, x]) => [id, { ...x, open: false }]),
@@ -160,6 +221,14 @@ export default function TarotApp() {
     );
   };
 
+  /** Mặt bàn chặn click sau khi chạm nên popover không tự đóng trên cảm ứng. */
+  const closePanel = (e: React.PointerEvent) => {
+    const panel = panelRef.current;
+    if (!panel?.matches(":popover-open")) return;
+    if (!(e.target as Element).closest("[popovertarget]")) panel.hidePopover();
+  };
+
+  const t = TEXT[lang];
   const drawnCount = Object.keys(drawn).length;
   const left = DECK.length - drawnCount;
   const current = selected === null ? null : (drawn[selected] ?? null);
@@ -175,8 +244,12 @@ export default function TarotApp() {
     : null;
 
   return (
-    <main className={styles.page} data-deck={back}>
-      <div ref={stageRef} className={styles.stage}>
+    <main
+      className={`${styles.page} ${styles.surface}`}
+      data-deck={leaving ?? deck}
+      data-table={table}
+    >
+      <div ref={stageRef} className={styles.stage} onPointerDown={closePanel}>
         <h1 className={styles.title}>Tarot</h1>
 
         <div className={styles.keys} data-ui>
@@ -186,43 +259,39 @@ export default function TarotApp() {
             aria-expanded={fanned}
             onClick={() => engine.current?.toggleFan()}
           >
-            {fanned ? "Gập bộ bài" : "Xòe bộ bài"}
+            {fanned ? t.closeFan : t.openFan}
           </button>
           <button
             type="button"
             className={styles.btn}
             onClick={() => engine.current?.dealOne()}
           >
-            Bốc một lá
+            {t.drawOne}
           </button>
         </div>
 
         {ALL_IDS.map((id) => (
-          <TableCard key={id} id={id} draw={drawn[id]} onKey={tapByKey} />
+          <TableCard
+            key={id}
+            id={id}
+            draw={drawn[id]}
+            lang={lang}
+            onKey={tapByKey}
+          />
         ))}
 
         <div className={styles.bar}>
           <span className={styles.count}>
             {left} / {DECK.length}
           </span>
-          <span
-            data-ui
-            className={styles.decks}
-            role="group"
-            aria-label="Chọn bộ bài"
-          >
-            {DECK_IDS.map((id) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={id === deck}
-                onClick={() => {
-                  if (id !== deck) reshuffle(id);
-                }}
-              >
-                {DECKS[id].label}
-              </button>
-            ))}
+          <span data-ui>
+            <Choice
+              label={t.chooseDeck}
+              options={DECK_IDS}
+              value={deck}
+              onPick={reshuffle}
+              name={(id) => DECKS[id].label}
+            />
           </span>
           <button
             type="button"
@@ -230,10 +299,56 @@ export default function TarotApp() {
             className={styles.btn}
             style={{ visibility: drawnCount ? undefined : "hidden" }}
             onClick={() => reshuffle(deck)}
-            aria-label="Xáo lại cả bộ"
+            aria-label={t.shuffleAll}
           >
-            Xáo lại
+            {t.shuffle}
           </button>
+        </div>
+
+        <button
+          type="button"
+          data-ui
+          className={styles.gear}
+          popoverTarget="tarot-settings"
+          aria-label={t.settings}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h9m5 0h2M4 17h2m5 0h9" />
+            <circle cx="15.5" cy="7" r="2.5" />
+            <circle cx="8.5" cy="17" r="2.5" />
+          </svg>
+        </button>
+      </div>
+
+      <div
+        ref={panelRef}
+        id="tarot-settings"
+        popover="auto"
+        className={styles.panel}
+        role="dialog"
+        aria-label={t.settings}
+      >
+        <p>{t.language}</p>
+        <Choice
+          label={t.language}
+          options={LANGS}
+          value={lang}
+          onPick={(v) => saveSettings({ lang: v })}
+          name={(v) => LANG_LABEL[v]}
+        />
+        <p>{t.table}</p>
+        <div className={styles.swatches} role="group" aria-label={t.table}>
+          {TABLES.map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={v === table}
+              onClick={() => saveSettings({ table: v })}
+            >
+              <span className={styles.surface} data-table={v} />
+              {t.tables[v]}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -258,45 +373,45 @@ export default function TarotApp() {
               type="button"
               className={styles.close}
               onClick={() => setSelected(null)}
-              aria-label="Đóng"
+              aria-label={t.close}
             >
               ×
             </button>
             <div className={styles.dialogImg}>
-              <CardImage draw={current} alt={fullName(current)} />
+              <CardImage
+                draw={current}
+                lang={lang}
+                alt={fullName(current, lang)}
+              />
             </div>
             <div>
               <h2 id="tarot-card-name" className={styles.cardName}>
-                {title(current)}
-                {current.reversed && <span>Reversed</span>}
+                {cardName(current.card, lang)}
+                {current.reversed && <span>{t.reversed}</span>}
               </h2>
 
               <p className={styles.meaningText}>
                 {meaning
-                  ? meaning.en
-                  : `Waite gives no reversed meaning for this card. Upright: ${current.card.up.en}`}
+                  ? meaningText(meaning, lang)
+                  : `${t.noReversed} ${meaningText(current.card.up, lang)}`}
               </p>
               <p className={styles.cite}>
                 —{" "}
                 <a href={SOURCE.bookUrl} target="_blank" rel="noreferrer">
                   A. E. Waite, 1910
                 </a>
-                {current.deck !== "rws" && (
-                  <>
-                    , written for “{current.card.name}” in the Rider–Waite–Smith
-                    deck
-                  </>
-                )}
+                {t.citeNote}
+                {current.deck !== "rws" && t.otherDeckNote}
               </p>
 
               {meaning && other && (
                 <details className={styles.other}>
-                  <summary>{current.reversed ? "Upright" : "Reversed"}</summary>
-                  <p>{other.en}</p>
+                  <summary>{current.reversed ? t.upright : t.reversed}</summary>
+                  <p>{meaningText(other, lang)}</p>
                 </details>
               )}
               <p className={styles.art}>
-                Art:{" "}
+                {t.art}:{" "}
                 <a
                   href={DECKS[current.deck].artUrl}
                   target="_blank"
