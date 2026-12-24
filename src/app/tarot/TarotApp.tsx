@@ -1,12 +1,18 @@
 "use client";
 
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { DECK, SOURCE, imageUrl, type TarotCard } from "./tarot-data";
+import { DECKS, DECK_IDS, imageUrl, type DeckId } from "./decks";
+import { DECK, SOURCE, type TarotCard } from "./tarot-data";
 import { randomInt, shuffled } from "./tarot-random";
 import { TableEngine } from "./table-engine";
 import styles from "./tarot.module.css";
 
-type Draw = { card: TarotCard; reversed: boolean; open: boolean };
+type Draw = {
+  deck: DeckId;
+  card: TarotCard;
+  reversed: boolean;
+  open: boolean;
+};
 
 const ALL_IDS = DECK.map((c) => c.id);
 const BY_ID = new Map(DECK.map((c) => [c.id, c]));
@@ -17,15 +23,16 @@ function CardImage({ draw, alt }: { draw: Draw; alt: string }) {
   if (failed) {
     return (
       <span className={styles.fallback} data-reversed={rev}>
-        {draw.card.name}
+        {title(draw)}
       </span>
     );
   }
   return (
     <img
-      src={imageUrl(draw.card)}
+      src={imageUrl(draw.deck, draw.card)}
       alt={alt}
       className={styles.img}
+      data-deck={draw.deck}
       data-reversed={rev}
       draggable={false}
       decoding="async"
@@ -35,8 +42,8 @@ function CardImage({ draw, alt }: { draw: Draw; alt: string }) {
   );
 }
 
-const fullName = (d: Draw) =>
-  `${d.card.name}${d.reversed ? " (reversed)" : ""}`;
+const title = (d: Draw) => DECKS[d.deck].title(d.card);
+const fullName = (d: Draw) => `${title(d)}${d.reversed ? " (reversed)" : ""}`;
 
 /** memo: bốc hay lật một lá chỉ render lại đúng lá đó, không phải cả 78 lá. */
 const TableCard = memo(function TableCard({
@@ -90,6 +97,10 @@ export default function TarotApp() {
   const [drawn, setDrawn] = useState<Record<string, Draw>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [fanned, setFanned] = useState(false);
+  const [deck, setDeck] = useState<DeckId>("rws");
+  /** Mặt lưng đang thấy: chỉ đổi khi bài cũ đã gom hết vào chồng. */
+  const [back, setBack] = useState<DeckId>("rws");
+  const deckRef = useRef<DeckId>("rws");
   const stageRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const engine = useRef<TableEngine | null>(null);
@@ -99,6 +110,7 @@ export default function TarotApp() {
     const table = new TableEngine(stageRef.current!, shuffled(ALL_IDS), {
       onDraw(id) {
         const draw = {
+          deck: deckRef.current,
           card: BY_ID.get(id)!,
           reversed: randomInt(2) === 1,
           open: false,
@@ -131,15 +143,21 @@ export default function TarotApp() {
 
   const tapByKey = useCallback((id: string) => engine.current?.tap(id), []);
 
-  const reshuffle = () => {
+  /** Gom bài, xáo lại; nếu `to` khác bộ hiện tại thì đổi sang bộ đó. */
+  const reshuffle = (to: DeckId) => {
     // Úp hết bài lại trong lúc gom; khi đã vào chồng mới bỏ mặt trước đi.
-    const ok = engine.current?.gather(shuffled(ALL_IDS), () => setDrawn({}));
-    if (ok)
-      setDrawn((d) =>
-        Object.fromEntries(
-          Object.entries(d).map(([id, x]) => [id, { ...x, open: false }]),
-        ),
-      );
+    const ok = engine.current?.gather(shuffled(ALL_IDS), () => {
+      setDrawn({});
+      setBack(to);
+    });
+    if (!ok) return;
+    deckRef.current = to;
+    setDeck(to);
+    setDrawn((d) =>
+      Object.fromEntries(
+        Object.entries(d).map(([id, x]) => [id, { ...x, open: false }]),
+      ),
+    );
   };
 
   const drawnCount = Object.keys(drawn).length;
@@ -157,7 +175,7 @@ export default function TarotApp() {
     : null;
 
   return (
-    <main className={styles.page}>
+    <main className={styles.page} data-deck={back}>
       <div ref={stageRef} className={styles.stage}>
         <h1 className={styles.title}>Tarot</h1>
 
@@ -187,21 +205,31 @@ export default function TarotApp() {
           <span className={styles.count}>
             {left} / {DECK.length}
           </span>
-          <span data-ui>
-            <a href={SOURCE.bookUrl} target="_blank" rel="noreferrer">
-              Waite 1910
-            </a>
-            {" · "}
-            <a href={SOURCE.artUrl} target="_blank" rel="noreferrer">
-              RWS 1909
-            </a>
+          <span
+            data-ui
+            className={styles.decks}
+            role="group"
+            aria-label="Chọn bộ bài"
+          >
+            {DECK_IDS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={id === deck}
+                onClick={() => {
+                  if (id !== deck) reshuffle(id);
+                }}
+              >
+                {DECKS[id].label}
+              </button>
+            ))}
           </span>
           <button
             type="button"
             data-ui
             className={styles.btn}
             style={{ visibility: drawnCount ? undefined : "hidden" }}
-            onClick={reshuffle}
+            onClick={() => reshuffle(deck)}
             aria-label="Xáo lại cả bộ"
           >
             Xáo lại
@@ -239,7 +267,7 @@ export default function TarotApp() {
             </div>
             <div>
               <h2 id="tarot-card-name" className={styles.cardName}>
-                {current.card.name}
+                {title(current)}
                 {current.reversed && <span>Reversed</span>}
               </h2>
 
@@ -248,7 +276,18 @@ export default function TarotApp() {
                   ? meaning.en
                   : `Waite gives no reversed meaning for this card. Upright: ${current.card.up.en}`}
               </p>
-              <p className={styles.cite}>— A. E. Waite, 1910</p>
+              <p className={styles.cite}>
+                —{" "}
+                <a href={SOURCE.bookUrl} target="_blank" rel="noreferrer">
+                  A. E. Waite, 1910
+                </a>
+                {current.deck !== "rws" && (
+                  <>
+                    , written for “{current.card.name}” in the Rider–Waite–Smith
+                    deck
+                  </>
+                )}
+              </p>
 
               {meaning && other && (
                 <details className={styles.other}>
@@ -256,6 +295,16 @@ export default function TarotApp() {
                   <p>{other.en}</p>
                 </details>
               )}
+              <p className={styles.art}>
+                Art:{" "}
+                <a
+                  href={DECKS[current.deck].artUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {DECKS[current.deck].art}
+                </a>
+              </p>
             </div>
           </article>
         )}

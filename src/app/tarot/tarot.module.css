@@ -147,6 +147,24 @@
   outline: 1px solid rgb(216 180 106 / 32%);
   outline-offset: -6px;
 }
+/* Bộ Marseille: lưng đỏ sẫm, ô trám kiểu "tarotage" thế kỷ 18 */
+.page[data-deck="marseille"] .back {
+  background:
+    radial-gradient(circle at 50% 50%, #f0dfb8 0 1.4px, transparent 1.9px) 0 0 /
+      14px 14px,
+    repeating-linear-gradient(
+      45deg,
+      transparent 0 9px,
+      rgb(240 223 184 / 38%) 9px 9.9px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      transparent 0 9px,
+      rgb(240 223 184 / 38%) 9px 9.9px
+    ),
+    linear-gradient(160deg, #7d2420, #4a1010);
+  border-color: rgb(240 223 184 / 65%);
+}
 .front {
   transform: rotateY(180deg);
   overflow: hidden;
@@ -161,6 +179,11 @@
   object-fit: cover;
   display: block;
   pointer-events: none;
+}
+/* Lá Marseille hẹp hơn: hiện trọn lá để không cắt mất số và tên in trên bài */
+.img[data-deck="marseille"] {
+  object-fit: contain;
+  background: #f3eee4;
 }
 .img[data-reversed],
 .fallback[data-reversed] {
@@ -192,10 +215,31 @@
     sans-serif;
   color: var(--muted);
 }
-.bar a {
-  color: inherit;
-  text-underline-offset: 3px;
+/* Chọn bộ bài */
+.decks {
+  display: flex;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid rgb(216 180 106 / 45%);
+  background: #2a170c;
   pointer-events: auto;
+}
+.decks button {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font:
+    600 12px/1 system-ui,
+    sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.decks button[aria-pressed="true"] {
+  background: var(--gold);
+  color: #2a170c;
 }
 .count {
   font-variant-numeric: tabular-nums;
@@ -205,7 +249,8 @@
     600 13px/1 system-ui,
     sans-serif;
   min-height: 40px;
-  padding: 0 18px;
+  padding: 0 14px;
+  white-space: nowrap;
   border-radius: 999px;
   border: 1px solid rgb(216 180 106 / 45%);
   background: #2a170c;
@@ -237,6 +282,7 @@
 }
 .card:focus-visible .face,
 .btn:focus-visible,
+.decks button:focus-visible,
 .close:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 3px;
@@ -326,6 +372,18 @@
   color: var(--muted);
   font:
     13px/1.4 system-ui,
+    sans-serif;
+}
+.cite a,
+.art a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.art {
+  margin-top: 16px;
+  color: var(--muted);
+  font:
+    12px/1.5 system-ui,
     sans-serif;
 }
 .other {

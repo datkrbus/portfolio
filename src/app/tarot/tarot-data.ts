@@ -38,10 +38,6 @@ export const SOURCE = {
     "https://commons.wikimedia.org/wiki/Category:Rider-Waite_tarot_deck_(Roses_%26_Lilies)",
 };
 
-export function imageUrl(card: TarotCard, width = 480) {
-  return `https://commons.wikimedia.org/wiki/Special:FilePath/${card.file}.jpg?width=${width}`;
-}
-
 const m = (en: string, vi: string): Meaning => ({ en, vi });
 
 const MAJOR: TarotCard[] = [
