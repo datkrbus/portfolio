@@ -1,35 +1,17 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { DECK, SOURCE, imageUrl, type TarotCard } from "./tarot-data";
+import { randomInt, shuffled } from "./tarot-random";
+import { TableEngine } from "./table-engine";
 import styles from "./tarot.module.css";
 
-type Draw = { key: number; card: TarotCard; reversed: boolean; open: boolean };
-
-/** Số ngẫu nhiên đều trong [0, max) dùng Web Crypto, tránh lệch modulo. */
-function randomInt(max: number) {
-  const limit = Math.floor(0x100000000 / max) * max;
-  const buf = new Uint32Array(1);
-  do crypto.getRandomValues(buf);
-  while (buf[0] >= limit);
-  return buf[0] % max;
-}
-
-function shuffled<T>(arr: T[]) {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1);
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
+type Draw = { card: TarotCard; reversed: boolean; open: boolean };
 
 const ALL_IDS = DECK.map((c) => c.id);
 const BY_ID = new Map(DECK.map((c) => [c.id, c]));
-/** Vuốt lên quá khoảng này (px) thì gập bộ bài. */
-const CLOSE_PX = 60;
 
-function CardImage({ draw, className }: { draw: Draw; className: string }) {
+function CardImage({ draw, alt }: { draw: Draw; alt: string }) {
   const [failed, setFailed] = useState(false);
   const rev = draw.reversed ? "" : undefined;
   if (failed) {
@@ -42,251 +24,103 @@ function CardImage({ draw, className }: { draw: Draw; className: string }) {
   return (
     <img
       src={imageUrl(draw.card)}
-      alt={`${draw.card.name}${draw.reversed ? " (reversed)" : ""}`}
-      className={className}
+      alt={alt}
+      className={styles.img}
       data-reversed={rev}
+      draggable={false}
+      decoding="async"
       onError={() => setFailed(true)}
       referrerPolicy="no-referrer"
     />
   );
 }
 
-type DragKind = "fan" | "spread";
-type DragState = {
-  el: HTMLElement;
-  kind: DragKind;
-  id: string | number;
-  pointerType: string;
-  x0: number;
-  y0: number;
-  scroll0: number;
-  mode: "idle" | "card" | "scroll" | "close";
-  ghost: HTMLElement | null;
-};
+const fullName = (d: Draw) =>
+  `${d.card.name}${d.reversed ? " (reversed)" : ""}`;
+
+/** memo: bốc hay lật một lá chỉ render lại đúng lá đó, không phải cả 78 lá. */
+const TableCard = memo(function TableCard({
+  id,
+  draw,
+  onKey,
+}: {
+  id: string;
+  draw: Draw | undefined;
+  onKey: (id: string) => void;
+}) {
+  return (
+    // div thay vì <button>: khi 20–30 lá cùng chuyển động, trình duyệt tính lại
+    // style cho <button> chậm hơn hàng chục lần.
+    <div
+      role="button"
+      data-card={id}
+      data-drawn={draw ? "" : undefined}
+      data-open={draw?.open ? "" : undefined}
+      className={styles.card}
+      tabIndex={draw ? 0 : -1}
+      aria-hidden={!draw}
+      aria-label={draw?.open ? `${fullName(draw)} — xem ý nghĩa` : "Lật lá bài"}
+      // Chuột/cảm ứng do TableEngine xử lý; ở đây chỉ nhận bàn phím/trình đọc màn hình.
+      onClick={(e) => {
+        if (e.detail === 0) onKey(id);
+      }}
+      onKeyDown={(e) => {
+        if (e.repeat || (e.key !== "Enter" && e.key !== " ")) return;
+        e.preventDefault();
+        onKey(id);
+      }}
+    >
+      <span className={styles.shadow} />
+      <span className={styles.lens}>
+        <span className={styles.flipper}>
+          <span className={`${styles.face} ${styles.back}`} />
+          {draw && (
+            <span className={`${styles.face} ${styles.front}`}>
+              <CardImage draw={draw} alt="" />
+            </span>
+          )}
+        </span>
+      </span>
+    </div>
+  );
+});
 
 export default function TarotApp() {
-  // Thứ tự xáo không xuất hiện trong DOM (mọi mặt lưng giống nhau) nên không lệch hydration.
-  const [remaining, setRemaining] = useState<string[]>(() => shuffled(ALL_IDS));
+  /** Những lá đang nằm trên bàn. Vị trí của chúng do TableEngine giữ. */
+  const [drawn, setDrawn] = useState<Record<string, Draw>>({});
+  const [selected, setSelected] = useState<string | null>(null);
   const [fanned, setFanned] = useState(false);
-  const [drawn, setDrawn] = useState<Draw[]>([]);
-  const [selected, setSelected] = useState<number | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const deckRef = useRef<HTMLDivElement>(null);
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const zoneRef = useRef<HTMLDivElement>(null);
-  const nextKey = useRef(0);
-  const drag = useRef<DragState | null>(null);
-  const suppressClick = useRef(false);
-  const stackSwipe = useRef<{ x: number; y: number } | null>(null);
+  const engine = useRef<TableEngine | null>(null);
+  const backdropDown = useRef(false);
 
-  const drawCard = (id: string) => {
-    // Tải trước ảnh để khi lật là có ngay.
-    new Image().src = imageUrl(BY_ID.get(id)!);
-    setRemaining((r) => r.filter((x) => x !== id));
-    setDrawn((d) => [
-      ...d,
-      {
-        key: nextKey.current++,
-        card: BY_ID.get(id)!,
-        reversed: randomInt(2) === 1,
-        open: false,
+  useEffect(() => {
+    const table = new TableEngine(stageRef.current!, shuffled(ALL_IDS), {
+      onDraw(id) {
+        const draw = {
+          card: BY_ID.get(id)!,
+          reversed: randomInt(2) === 1,
+          open: false,
+        };
+        setDrawn((d) => ({ ...d, [id]: draw }));
       },
-    ]);
-  };
-
-  /** Trả lá chưa lật về bộ, chèn vào vị trí ngẫu nhiên. */
-  const returnCard = (key: number) => {
-    const d = drawn.find((x) => x.key === key);
-    if (!d || d.open) return;
-    setDrawn((all) => all.filter((x) => x.key !== key));
-    setRemaining((r) => {
-      const at = randomInt(r.length + 1);
-      return [...r.slice(0, at), d.card.id, ...r.slice(at)];
+      onReturn(id) {
+        setDrawn((d) => {
+          const rest = { ...d };
+          delete rest[id];
+          return rest;
+        });
+      },
+      onFlip(id) {
+        setDrawn((d) => ({ ...d, [id]: { ...d[id], open: true } }));
+      },
+      onSelect: setSelected,
+      onFanned: setFanned,
     });
-  };
-
-  /** Chạm lần 1: lật. Chạm lần 2: xem ý nghĩa. */
-  const tapDrawn = (key: number) => {
-    const target = drawn.find((d) => d.key === key);
-    if (!target) return;
-    if (target.open) setSelected(key);
-    else
-      setDrawn((d) => d.map((x) => (x.key === key ? { ...x, open: true } : x)));
-  };
-
-  const reshuffle = () => {
-    setRemaining(shuffled(ALL_IDS));
-    setDrawn([]);
-    setSelected(null);
-    setFanned(false);
-  };
-
-  /**
-   * Cung "bánh xe": độ nghiêng/hạ thấp của mỗi lá tính theo vị trí so với
-   * giữa màn hình, nên lướt tới đâu cũng thấy bài cong như đang cầm trên tay.
-   */
-  const arcFrame = useRef(0);
-  const updateArc = () => {
-    const s = scrollerRef.current;
-    if (!s) return;
-    const mid = s.scrollLeft + s.clientWidth / 2;
-    const half = Math.max(s.clientWidth / 2, 1);
-    const track = s.firstElementChild as HTMLElement | null;
-    const cards = Array.from(track?.children ?? []) as HTMLElement[];
-    // Đọc hết vị trí trước rồi mới ghi, tránh ép trình duyệt tính lại layout
-    // sau mỗi lá (layout thrashing).
-    const centers = cards.map((el) => el.offsetLeft + el.offsetWidth / 2);
-    cards.forEach((el, i) => {
-      const u = (centers[i] - mid) / half;
-      const t = Math.max(-1.4, Math.min(1.4, u)).toFixed(2);
-      // Lá ở xa ngoài màn hình đã bị kẹp ở ±1.4 → không ghi lại nếu không đổi.
-      if (el.dataset.t !== t) {
-        el.dataset.t = t;
-        el.style.setProperty("--t", t);
-      }
-    });
-  };
-  const onFanScroll = () => {
-    cancelAnimationFrame(arcFrame.current);
-    arcFrame.current = requestAnimationFrame(updateArc);
-  };
-
-  // Xòe ra thì cuộn tới giữa quạt.
-  useLayoutEffect(() => {
-    const s = scrollerRef.current;
-    if (fanned && s) s.scrollLeft = (s.scrollWidth - s.clientWidth) / 2;
-  }, [fanned]);
-
-  // Cập nhật cung khi xòe, khi số lá đổi, và khi đổi kích thước màn hình.
-  useLayoutEffect(() => {
-    if (!fanned) return;
-    updateArc();
-    window.addEventListener("resize", onFanScroll);
-    return () => window.removeEventListener("resize", onFanScroll);
-  });
-
-  // ---------- Kéo thả (pointer events: chuột + cảm ứng) ----------
-  const overTarget = (kind: DragKind, y: number, dy: number) => {
-    if (kind === "fan") {
-      const r = deckRef.current?.getBoundingClientRect();
-      return dy > 90 || (!!r && y > r.bottom);
-    }
-    const r = zoneRef.current?.getBoundingClientRect();
-    return dy < -110 || (!!r && y < r.top);
-  };
-
-  /** Bản sao nổi theo ngón tay — để lá không bị cắt bởi vùng cuộn ngang. */
-  const makeGhost = (el: HTMLElement) => {
-    const r = el.getBoundingClientRect();
-    const g = el.cloneNode(true) as HTMLElement;
-    g.removeAttribute("style");
-    g.className = `${el.className} ${styles.ghost}`;
-    Object.assign(g.style, {
-      left: `${r.left + r.width / 2 - el.offsetWidth / 2}px`,
-      top: `${r.top + r.height / 2 - el.offsetHeight / 2}px`,
-      width: `${el.offsetWidth}px`,
-      height: `${el.offsetHeight}px`,
-    });
-    document.body.appendChild(g);
-    el.style.visibility = "hidden";
-    return g;
-  };
-
-  const dragHandlers = (kind: DragKind, id: string | number) => ({
-    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
-      if (e.button !== 0) return;
-      drag.current = {
-        el: e.currentTarget,
-        kind,
-        id,
-        pointerType: e.pointerType,
-        x0: e.clientX,
-        y0: e.clientY,
-        scroll0: scrollerRef.current?.scrollLeft ?? 0,
-        mode: "idle",
-        ghost: null,
-      };
-      e.currentTarget.setPointerCapture(e.pointerId);
-    },
-    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
-      const d = drag.current;
-      if (!d) return;
-      const dx = e.clientX - d.x0;
-      const dy = e.clientY - d.y0;
-      if (d.mode === "idle") {
-        if (Math.hypot(dx, dy) < 8) return;
-        // Chuột kéo ngang trên quạt = lướt bộ bài (cảm ứng đã có pan-x gốc).
-        // Vuốt lên trên quạt = gập bộ bài lại.
-        d.mode =
-          kind === "fan" && Math.abs(dx) > Math.abs(dy)
-            ? "scroll"
-            : kind === "fan" && dy < 0
-              ? "close"
-              : "card";
-        if (d.mode === "card") d.ghost = makeGhost(d.el);
-      }
-      if (d.mode === "scroll") {
-        if (scrollerRef.current)
-          scrollerRef.current.scrollLeft = d.scroll0 - dx;
-        return;
-      }
-      if (d.mode === "close") {
-        const up = Math.max(0, -dy);
-        const s = scrollerRef.current;
-        if (s) {
-          s.style.transform = `translateY(${-up * 0.5}px) scale(${1 - Math.min(up, CLOSE_PX * 2) / 1000})`;
-          s.style.opacity = String(Math.max(0.35, 1 - up / (CLOSE_PX * 3)));
-        }
-        return;
-      }
-      d.ghost!.style.translate = `${dx}px ${dy}px`;
-      const zone = kind === "fan" ? zoneRef.current : deckRef.current;
-      zone?.toggleAttribute("data-over", overTarget(kind, e.clientY, dy));
-    },
-    onPointerUp: (e: React.PointerEvent<HTMLElement>) => endDrag(e, true),
-    onPointerCancel: (e: React.PointerEvent<HTMLElement>) => endDrag(e, false),
-  });
-
-  const endDrag = (e: React.PointerEvent<HTMLElement>, commit: boolean) => {
-    const d = drag.current;
-    drag.current = null;
-    if (!d) return;
-    zoneRef.current?.removeAttribute("data-over");
-    deckRef.current?.removeAttribute("data-over");
-    if (d.mode === "idle") return; // để onClick xử lý như một cú chạm
-    suppressClick.current = true;
-    setTimeout(() => (suppressClick.current = false), 0);
-    if (d.mode === "close") {
-      const s = scrollerRef.current;
-      if (commit && d.y0 - e.clientY > CLOSE_PX) {
-        setFanned(false);
-      } else if (s) {
-        s.style.transition = "transform 0.2s ease, opacity 0.2s ease";
-        s.style.transform = "";
-        s.style.opacity = "";
-        setTimeout(() => (s.style.transition = ""), 200);
-      }
-      return;
-    }
-    if (d.mode === "scroll" || !d.ghost) return;
-
-    const ghost = d.ghost;
-    const dy = e.clientY - d.y0;
-    if (commit && overTarget(d.kind, e.clientY, dy)) {
-      ghost.remove();
-      d.el.style.visibility = "";
-      if (d.kind === "fan") drawCard(d.id as string);
-      else returnCard(d.id as number);
-    } else {
-      // bật về chỗ cũ
-      ghost.style.transition = "translate 0.25s ease";
-      ghost.style.translate = "0 0";
-      setTimeout(() => {
-        ghost.remove();
-        d.el.style.visibility = "";
-      }, 250);
-    }
-  };
+    engine.current = table;
+    return () => table.dispose();
+  }, []);
 
   useEffect(() => {
     const dlg = dialogRef.current;
@@ -295,9 +129,22 @@ export default function TarotApp() {
     if (selected === null && dlg.open) dlg.close();
   }, [selected]);
 
-  const fanCount = remaining.length;
-  const stackSize = Math.min(6, Math.max(1, Math.ceil(fanCount / 13)));
-  const current = drawn.find((d) => d.key === selected) ?? null;
+  const tapByKey = useCallback((id: string) => engine.current?.tap(id), []);
+
+  const reshuffle = () => {
+    // Úp hết bài lại trong lúc gom; khi đã vào chồng mới bỏ mặt trước đi.
+    const ok = engine.current?.gather(shuffled(ALL_IDS), () => setDrawn({}));
+    if (ok)
+      setDrawn((d) =>
+        Object.fromEntries(
+          Object.entries(d).map(([id, x]) => [id, { ...x, open: false }]),
+        ),
+      );
+  };
+
+  const drawnCount = Object.keys(drawn).length;
+  const left = DECK.length - drawnCount;
+  const current = selected === null ? null : (drawn[selected] ?? null);
   const meaning = current
     ? current.reversed
       ? current.card.rev
@@ -311,114 +158,56 @@ export default function TarotApp() {
 
   return (
     <main className={styles.page}>
-      <header className={styles.header}>
+      <div ref={stageRef} className={styles.stage}>
         <h1 className={styles.title}>Tarot</h1>
-      </header>
 
-      <section className={styles.deckArea} aria-label="Bộ bài">
-        <div ref={deckRef} className={styles.deckDrop}>
-          {!fanned || fanCount === 0 ? (
-            <button
-              type="button"
-              className={styles.stack}
-              onClick={() => setFanned(true)}
-              // Vuốt theo bất kỳ hướng nào trên chồng bài cũng xòe ra.
-              onPointerDown={(e) => {
-                stackSwipe.current = { x: e.clientX, y: e.clientY };
-              }}
-              onPointerMove={(e) => {
-                const s = stackSwipe.current;
-                if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 12) {
-                  stackSwipe.current = null;
-                  setFanned(true);
-                }
-              }}
-              onPointerUp={() => (stackSwipe.current = null)}
-              onPointerCancel={() => (stackSwipe.current = null)}
-              disabled={fanCount === 0}
-              aria-label={`Xòe bộ bài (${fanCount} lá)`}
-            >
-              {Array.from({ length: fanCount ? stackSize : 0 }, (_, i) => (
-                <span
-                  key={i}
-                  className={`${styles.cardBack} ${styles.stackCard}`}
-                  style={{ transform: `translate(${i * -2}px, ${i * -2}px)` }}
-                  aria-hidden
-                />
-              ))}
-            </button>
-          ) : (
-            <div
-              ref={scrollerRef}
-              className={styles.fanScroller}
-              onScroll={onFanScroll}
-            >
-              <div
-                className={styles.fanTrack}
-                style={{ "--n": fanCount } as React.CSSProperties}
-              >
-                {remaining.map((id, i) => {
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      className={`${styles.cardBack} ${styles.fanCard}`}
-                      style={{ "--i": i } as React.CSSProperties}
-                      tabIndex={i === Math.floor(fanCount / 2) ? 0 : -1}
-                      aria-label={`Bốc một lá (còn ${fanCount} lá)`}
-                      onClick={() => {
-                        if (!suppressClick.current) drawCard(id);
-                      }}
-                      {...dragHandlers("fan", id)}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-        <p className={styles.deckHint}>{fanCount} / 78</p>
-      </section>
-
-      <section className={styles.spread} aria-label="Các lá đã bốc">
-        <div ref={zoneRef} className={styles.zone}>
-          <ul className={styles.spreadGrid}>
-            {drawn.map((d) => (
-              <li key={d.key}>
-                <button
-                  type="button"
-                  className={styles.drawn}
-                  data-flipped={d.open ? "" : undefined}
-                  onClick={() => {
-                    if (!suppressClick.current) tapDrawn(d.key);
-                  }}
-                  {...(d.open ? {} : dragHandlers("spread", d.key))}
-                  aria-label={
-                    d.open
-                      ? `${d.card.name}${d.reversed ? " (reversed)" : ""} — xem ý nghĩa`
-                      : "Lật lá bài (kéo lên để trả về bộ)"
-                  }
-                >
-                  <span className={styles.flipper}>
-                    <span
-                      className={`${styles.face} ${styles.cardBack}`}
-                      aria-hidden
-                    />
-                    <span className={`${styles.face} ${styles.front}`}>
-                      {d.open && <CardImage draw={d} className={styles.img} />}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-        {drawn.length > 0 && (
-          <button type="button" className={styles.ghostBtn} onClick={reshuffle}>
-            Xáo lại cả bộ
+        <div className={styles.keys} data-ui>
+          <button
+            type="button"
+            className={styles.btn}
+            aria-expanded={fanned}
+            onClick={() => engine.current?.toggleFan()}
+          >
+            {fanned ? "Gập bộ bài" : "Xòe bộ bài"}
           </button>
-        )}
-      </section>
+          <button
+            type="button"
+            className={styles.btn}
+            onClick={() => engine.current?.dealOne()}
+          >
+            Bốc một lá
+          </button>
+        </div>
+
+        {ALL_IDS.map((id) => (
+          <TableCard key={id} id={id} draw={drawn[id]} onKey={tapByKey} />
+        ))}
+
+        <div className={styles.bar}>
+          <span className={styles.count}>
+            {left} / {DECK.length}
+          </span>
+          <span data-ui>
+            <a href={SOURCE.bookUrl} target="_blank" rel="noreferrer">
+              Waite 1910
+            </a>
+            {" · "}
+            <a href={SOURCE.artUrl} target="_blank" rel="noreferrer">
+              RWS 1909
+            </a>
+          </span>
+          <button
+            type="button"
+            data-ui
+            className={styles.btn}
+            style={{ visibility: drawnCount ? undefined : "hidden" }}
+            onClick={reshuffle}
+            aria-label="Xáo lại cả bộ"
+          >
+            Xáo lại
+          </button>
+        </div>
+      </div>
 
       {/* Bấm ra ngoài (backdrop) để đóng; bàn phím đã có Esc + nút Đóng. */}
       {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */}
@@ -426,8 +215,12 @@ export default function TarotApp() {
         ref={dialogRef}
         className={styles.dialog}
         onClose={() => setSelected(null)}
+        onPointerDown={(e) => {
+          backdropDown.current = e.target === e.currentTarget;
+        }}
         onClick={(e) => {
-          if (e.target === e.currentTarget) setSelected(null);
+          if (backdropDown.current && e.target === e.currentTarget)
+            setSelected(null);
         }}
         aria-labelledby="tarot-card-name"
       >
@@ -442,7 +235,7 @@ export default function TarotApp() {
               ×
             </button>
             <div className={styles.dialogImg}>
-              <CardImage draw={current} className={styles.img} />
+              <CardImage draw={current} alt={fullName(current)} />
             </div>
             <div>
               <h2 id="tarot-card-name" className={styles.cardName}>
@@ -467,20 +260,6 @@ export default function TarotApp() {
           </article>
         )}
       </dialog>
-
-      <footer className={styles.footer}>
-        <p>
-          Ý nghĩa theo nguyên bản{" "}
-          <a href={SOURCE.bookUrl} target="_blank" rel="noreferrer">
-            {SOURCE.book}
-          </a>
-          ; tranh{" "}
-          <a href={SOURCE.artUrl} target="_blank" rel="noreferrer">
-            {SOURCE.art}
-          </a>{" "}
-          — phạm vi công cộng.
-        </p>
-      </footer>
     </main>
   );
 }
