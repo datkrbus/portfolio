@@ -567,8 +567,9 @@ export class TableEngine {
     return clamp(Math.round(along / this.step), 0, this.deck.length);
   }
 
-  private velocity(g: Gesture) {
-    const end = performance.now();
+  // Giờ của cú chạm lấy ngay từ sự kiện: máy yếu có khi xử lý trễ cả chục mili giây,
+  // đo theo giờ xử lý thì cú ném lúc mất đà, lúc văng quá tay.
+  private velocity(g: Gesture, end: number) {
     const pts = g.samples.filter((p) => end - p.t < 90);
     if (pts.length < 2) return { vx: 0, vy: 0 };
     const a = pts[0];
@@ -607,10 +608,14 @@ export class TableEngine {
     b.or = b.pr - this.tr;
   }
 
-  private release(b: Body, g: Gesture, thrown: boolean) {
+  private release(
+    b: Body,
+    g: Gesture,
+    thrown: { vx: number; vy: number } | null,
+  ) {
     b.held = false;
     b.z = ++this.topZ;
-    const { vx, vy } = thrown ? this.velocity(g) : { vx: 0, vy: 0 };
+    const { vx, vy } = thrown ?? { vx: 0, vy: 0 };
     const landX = b.x + vx / FRICTION;
     const landY = b.y + vy / FRICTION;
 
@@ -725,7 +730,7 @@ export class TableEngine {
       gx: 0,
       gy: 0,
       scroll0: this.scroll,
-      samples: [{ t: performance.now(), x, y }],
+      samples: [{ t: e.timeStamp, x, y }],
     };
     const hit = this.open ? this.fanHit(x, y) : null;
     if (hit !== null) {
@@ -764,7 +769,7 @@ export class TableEngine {
     }
     g.x = x;
     g.y = y;
-    g.samples.push({ t: performance.now(), x, y });
+    g.samples.push({ t: e.timeStamp, x, y });
     if (g.samples.length > 12) g.samples.shift();
 
     const dx = x - g.x0;
@@ -822,12 +827,13 @@ export class TableEngine {
     if (g.kind === "stack") {
       if (commit) this.setOpen(true);
     } else if (g.kind === "fan" && g.mode === "scroll") {
-      this.scrollV = commit ? -this.velocity(g).vx : 0;
+      this.scrollV = commit ? -this.velocity(g, e.timeStamp).vx : 0;
     } else if (g.mode === "close") {
-      const { vy } = this.velocity(g);
+      const { vy } = this.velocity(g, e.timeStamp);
       if (commit && (g.y0 - g.y > CLOSE_PX || vy < -700)) this.setOpen(false);
     } else if (g.mode === "drag" && b) {
-      this.release(b, g, commit && !this.calm);
+      const thrown = commit && !this.calm;
+      this.release(b, g, thrown ? this.velocity(g, e.timeStamp) : null);
     } else if (b) {
       if (g.kind === "card") {
         b.held = false;

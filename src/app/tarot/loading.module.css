@@ -1,0 +1,28 @@
+/* Màn chờ, cũng là lớp nền tối nằm dưới phòng 3D. */
+.page {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #0c0806;
+}
+.page h1 {
+  color: #d8b46a;
+  font:
+    400 clamp(34px, 9vw, 64px) / 1 Georgia,
+    "Times New Roman",
+    serif;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  animation: breathe 1.8s ease-in-out infinite alternate;
+}
+@keyframes breathe {
+  from {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page h1 {
+    animation: none;
+  }
+}

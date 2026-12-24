@@ -8,6 +8,7 @@
  */
 
 export type Suit = "major" | "wands" | "cups" | "swords" | "pentacles";
+export type MinorSuit = Exclude<Suit, "major">;
 
 export type Meaning = { en: string; vi: string };
 
@@ -20,14 +21,6 @@ export type TarotCard = {
   file: string;
   up: Meaning;
   rev: Meaning | null;
-};
-
-export const SUIT_LABEL: Record<Suit, string> = {
-  major: "Ẩn chính (Major Arcana)",
-  wands: "Bộ Gậy (Wands)",
-  cups: "Bộ Cốc (Cups)",
-  swords: "Bộ Kiếm (Swords)",
-  pentacles: "Bộ Tiền (Pentacles)",
 };
 
 export const SOURCE = {
@@ -372,22 +365,30 @@ const MAJOR: TarotCard[] = [
 
 type MinorEntry = [Meaning, Meaning | null];
 
-const RANKS: [string, string][] = [
-  ["Ace", "Át"],
-  ["Two", "Hai"],
-  ["Three", "Ba"],
-  ["Four", "Bốn"],
-  ["Five", "Năm"],
-  ["Six", "Sáu"],
-  ["Seven", "Bảy"],
-  ["Eight", "Tám"],
-  ["Nine", "Chín"],
-  ["Ten", "Mười"],
-  ["Page", "Tiểu Đồng"],
-  ["Knight", "Hiệp Sĩ"],
-  ["Queen", "Nữ Hoàng"],
-  ["King", "Vua"],
+/** Mười bốn bậc của mỗi chất, từ thấp lên cao. */
+export const RANKS: Meaning[] = [
+  m("Ace", "Át"),
+  m("Two", "Hai"),
+  m("Three", "Ba"),
+  m("Four", "Bốn"),
+  m("Five", "Năm"),
+  m("Six", "Sáu"),
+  m("Seven", "Bảy"),
+  m("Eight", "Tám"),
+  m("Nine", "Chín"),
+  m("Ten", "Mười"),
+  m("Page", "Tiểu Đồng"),
+  m("Knight", "Hiệp Sĩ"),
+  m("Queen", "Nữ Hoàng"),
+  m("King", "Vua"),
 ];
+
+export const SUITS: Record<MinorSuit, Meaning> = {
+  wands: m("Wands", "Gậy"),
+  cups: m("Cups", "Cốc"),
+  swords: m("Swords", "Kiếm"),
+  pentacles: m("Pentacles", "Tiền"),
+};
 
 const WANDS: MinorEntry[] = [
   [
@@ -949,34 +950,29 @@ const PENTACLES: MinorEntry[] = [
   ],
 ];
 
-const SUIT_META: {
-  suit: Exclude<Suit, "major">;
-  en: string;
-  vi: string;
-  file: string;
-  list: MinorEntry[];
-}[] = [
-  { suit: "wands", en: "Wands", vi: "Gậy", file: "Wands", list: WANDS },
-  { suit: "cups", en: "Cups", vi: "Cốc", file: "Cups", list: CUPS },
-  { suit: "swords", en: "Swords", vi: "Kiếm", file: "Swords", list: SWORDS },
-  {
-    suit: "pentacles",
-    en: "Pentacles",
-    vi: "Tiền",
-    file: "Pents",
-    list: PENTACLES,
-  },
+const MINOR_LISTS: { suit: MinorSuit; file: string; list: MinorEntry[] }[] = [
+  { suit: "wands", file: "Wands", list: WANDS },
+  { suit: "cups", file: "Cups", list: CUPS },
+  { suit: "swords", file: "Swords", list: SWORDS },
+  { suit: "pentacles", file: "Pents", list: PENTACLES },
 ];
 
-const MINOR: TarotCard[] = SUIT_META.flatMap(({ suit, en, vi, file, list }) =>
+/** Gọi một lá phụ theo bậc và chất: "Ba Kiếm", "Three of Swords". */
+export const placeName = (rank: number, suit: Meaning): Meaning => ({
+  en: `${RANKS[rank - 1].en} of ${suit.en}`,
+  vi: `${RANKS[rank - 1].vi} ${suit.vi}`,
+});
+
+const MINOR: TarotCard[] = MINOR_LISTS.flatMap(({ suit, file, list }) =>
   list.map(([up, rev], i) => {
-    const [rankEn, rankVi] = RANKS[i];
+    const name = placeName(i + 1, SUITS[suit]);
+    const no = String(i + 1).padStart(2, "0");
     return {
-      id: `${suit}${String(i + 1).padStart(2, "0")}`,
-      name: `${rankEn} of ${en}`,
-      nameVi: `${rankVi} ${vi}`,
+      id: `${suit}${no}`,
+      name: name.en,
+      nameVi: name.vi,
       suit,
-      file: `${file}${String(i + 1).padStart(2, "0")}`,
+      file: `${file}${no}`,
       up,
       rev,
     };

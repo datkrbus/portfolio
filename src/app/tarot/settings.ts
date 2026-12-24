@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 export const LANGS = ["vi", "en"] as const;
 export const TABLES = ["wood", "felt", "velvet", "stone"] as const;
-export const DECK_IDS = ["rws", "marseille"] as const;
+export const DECK_IDS = ["rws", "marseille", "office"] as const;
 
 export type Lang = (typeof LANGS)[number];
 export type TableId = (typeof TABLES)[number];

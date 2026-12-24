@@ -1,4 +1,3 @@
-import type { Meaning, TarotCard } from "./tarot-data";
 import type { Lang, TableId } from "./settings";
 
 type Text = {
@@ -21,7 +20,26 @@ type Text = {
   /** Ghi sau tên Waite, vd. để nói đây là bản dịch. */
   citeNote: string;
   otherDeckNote: string;
+  /** Bộ Công Sở: chỗ của lá trong bộ (lá chính thì không có) và tên lá gốc. */
+  forFun: (place: string | null, original: string) => string;
   art: string;
+  originalArt: string;
+  /** Nhãn trong phòng 3D. */
+  tapDeck: string;
+  /** Tên thứ tiếng còn lại, viết bằng chính thứ tiếng đó. */
+  otherLang: string;
+  back: string;
+  changeTable: string;
+  /** Kệ sách. */
+  books: string;
+  allCards: string;
+  mainCards: string;
+  /** Bộ Công Sở: chất này đứng vào chỗ của chất nào. */
+  insteadOf: (suit: string) => string;
+  source: string;
+  contents: string;
+  previousPage: string;
+  nextPage: string;
 };
 
 export const LANG_LABEL: Record<Lang, string> = {
@@ -54,7 +72,22 @@ export const TEXT: Record<Lang, Text> = {
     noReversed: "Waite không ghi nghĩa ngược cho lá này. Nghĩa xuôi:",
     citeNote: " (bản dịch)",
     otherDeckNote: ", viết cho bộ Rider–Waite–Smith",
+    forFun: (place, original) =>
+      `${place ? `${place}, viết` : "Viết"} cho vui theo lá ${original}`,
     art: "Tranh",
+    originalArt: "vẽ riêng cho trang này",
+    tapDeck: "Chạm để xòe bài",
+    otherLang: "English",
+    back: "Về bàn",
+    changeTable: "Đổi nền bàn",
+    books: "Đọc sách",
+    allCards: "78 lá bài",
+    mainCards: "22 lá chính",
+    insteadOf: (suit) => `Thay ${suit}`,
+    source: "Nguồn",
+    contents: "Mục lục",
+    previousPage: "Trang trước",
+    nextPage: "Trang sau",
   },
   en: {
     settings: "Settings",
@@ -80,11 +113,23 @@ export const TEXT: Record<Lang, Text> = {
     noReversed: "Waite gives no reversed meaning for this card. Upright:",
     citeNote: "",
     otherDeckNote: ", written for the Rider–Waite–Smith deck",
+    forFun: (place, original) =>
+      place
+        ? `${place}, written for fun after the ${original}`
+        : `Written for fun after ${original}`,
     art: "Art",
+    originalArt: "drawn for this site",
+    tapDeck: "Tap to fan the deck",
+    otherLang: "Tiếng Việt",
+    back: "Back to the table",
+    changeTable: "Change the table",
+    books: "Read the books",
+    allCards: "78 cards",
+    mainCards: "22 main cards",
+    insteadOf: (suit) => `For ${suit}`,
+    source: "Source",
+    contents: "Contents",
+    previousPage: "Previous page",
+    nextPage: "Next page",
   },
 };
-
-export const cardName = (card: TarotCard, lang: Lang) =>
-  lang === "vi" ? card.nameVi : card.name;
-
-export const meaningText = (m: Meaning, lang: Lang) => m[lang];

@@ -1,0 +1,352 @@
+.page {
+  --ink: #f6ecd9;
+  --muted: #cdb796;
+  --gold: #d8b46a;
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  overflow: hidden;
+  color: var(--ink);
+  color-scheme: dark;
+  font-family: "Noto Serif", "Times New Roman", serif;
+}
+.canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* Gần như bằng 0 chứ không hẳn là 0: để trình duyệt tập ghép lớp mờ từ lúc còn
+     đang tải, chứ không phải đúng lúc phòng bắt đầu sáng lên */
+  opacity: 0.004;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Phòng sáng dần lên, che đi màn chờ nằm bên dưới */
+.page[data-ready] .canvas {
+  opacity: 1;
+  transition: opacity 1.1s ease-out;
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Nhãn gắn vào đồ vật ---------- */
+/* Không dùng bóng mờ: lần đầu gặp, trình duyệt phải dựng riêng cho nó một shader
+   và cả phòng khựng lại hơn một phần mười giây. */
+.overlay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.spot,
+.back,
+.keys button {
+  border: 1px solid rgb(216 180 106 / 55%);
+  border-radius: 999px;
+  background: rgb(24 13 8 / 82%);
+  color: var(--ink);
+  font:
+    600 13px/1 system-ui,
+    sans-serif;
+  white-space: nowrap;
+}
+/* Vị trí do engine đặt bằng transform; translate lo việc canh giữa */
+.spot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 7px 11px;
+  translate: -50% -50%;
+  opacity: 0;
+  scale: 0.9;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+  transition:
+    opacity 0.28s ease-out,
+    scale 0.28s ease-out;
+}
+.spot[hidden] {
+  display: none;
+}
+/* Còn đang tải: từng nhãn tập hiện, mờ tới mức không ai thấy. Lần đầu ghép một lớp
+   mờ dần, card đồ hoạ mất cả phần mười giây để chuẩn bị. */
+.page:not([data-ready]) .spot {
+  opacity: 0.004;
+  will-change: opacity;
+}
+.spot[data-on],
+.spot:focus-visible {
+  opacity: 1;
+  scale: 1;
+}
+.spot[data-on] {
+  pointer-events: auto;
+}
+.spot[data-off="right"]::after {
+  content: " ›";
+}
+.spot[data-off="left"]::before {
+  content: "‹ ";
+}
+.spot[aria-pressed="true"] {
+  background: var(--gold);
+  color: #21150a;
+}
+.back {
+  position: absolute;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 18px 0 14px;
+  translate: -50% 0;
+  cursor: pointer;
+  pointer-events: auto;
+  animation: rise 0.4s 0.35s ease-out backwards;
+}
+.back[hidden] {
+  display: none;
+}
+/* Mũi tên bằng chữ, không dùng SVG: nét vẽ SVG lần đầu hiện ra thì card đồ hoạ
+   phải dựng riêng một shader và cả phòng khựng lại */
+.chevron {
+  display: inline-block;
+  padding-bottom: 0.2em;
+  font:
+    400 24px/1 system-ui,
+    sans-serif;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* ---------- Bàn phím và trình đọc màn hình ---------- */
+.keys {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  gap: 8px;
+}
+.keys button {
+  min-height: 40px;
+  padding: 0 14px;
+}
+.keys:not(:focus-within) {
+  opacity: 0;
+}
+.focus {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  opacity: 0;
+}
+.focus:focus-visible {
+  opacity: 1;
+}
+.spot:focus-visible,
+.back:focus-visible,
+.keys button:focus-visible,
+.focus:focus-visible,
+.pages button:focus-visible,
+.close:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+/* ---------- Ý nghĩa lá bài ---------- */
+/* Hộp thoại trong suốt phủ cả màn hình: lá bài 3D hiện ra ở phần để trống */
+.dialog {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  overflow: hidden;
+  touch-action: none;
+}
+.dialog::backdrop {
+  background: none;
+}
+/* Canh giữa bằng margin chứ không bằng translate -50%: tờ giấy luôn rơi đúng điểm
+   ảnh, nên viền và chữ nét, cuộn cũng nhẹ hơn */
+.sheet {
+  position: absolute;
+  inset-block: 0;
+  right: max(3vw, 20px);
+  width: min(400px, 42vw);
+  height: fit-content;
+  margin-block: auto;
+  border: 1px solid rgb(216 180 106 / 35%);
+  border-radius: 16px;
+  background: rgb(30 21 40 / 90%);
+  outline: none;
+}
+/* Vùng cuộn tách khỏi lớp bo góc: cuộn mà phải cắt theo góc tròn thì chậm hơn hẳn */
+.scroll {
+  max-height: calc(100dvh - 40px);
+  padding: 26px 26px 22px;
+  overflow: auto;
+  touch-action: pan-y;
+}
+/* Sách: trang dài ngắn khác nhau mà nút lật trang vẫn đứng yên một chỗ */
+.sheet[data-book] .scroll {
+  height: min(520px, 100dvh - 96px);
+  padding-top: 0;
+  overscroll-behavior: contain;
+}
+/* Tên trang đứng yên khi cuộn, để chữ không chui dưới nút đóng */
+.sheet[data-book] h2 {
+  position: sticky;
+  top: 0;
+  margin: 0;
+  padding: 20px 40px 12px 0;
+  background: #1e1528;
+}
+.pages {
+  display: flex;
+  justify-content: space-between;
+  padding: 3px 8px;
+  border-top: 1px solid rgb(216 180 106 / 25%);
+}
+.pages button {
+  min-width: 56px;
+  min-height: 48px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font:
+    15px/1 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.pages .chevron {
+  font-size: 34px;
+}
+.pages button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+/* Chỉ trượt chứ không mờ dần: mờ cả một tờ nhiều lớp thì card đồ hoạ phải ghép
+   thêm một lượt, và lần đầu tiên bị khựng */
+.dialog[open] .sheet {
+  animation: slide 0.42s 0.12s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes slide {
+  from {
+    transform: translateX(calc(100% + 3vw + 20px));
+  }
+}
+.close {
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  right: 6px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font:
+    28px/1 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.close:hover {
+  color: var(--ink);
+  background: rgb(216 180 106 / 18%);
+}
+
+.rehearsal {
+  position: absolute;
+  inset: 0;
+  opacity: 0.001;
+  pointer-events: none;
+}
+
+/* Màn hình dọc: tờ chữ trượt lên từ dưới, lá bài ở nửa trên */
+@media (orientation: portrait) {
+  .sheet {
+    inset: auto 0 0;
+    width: min(100%, 720px);
+    margin: 0 auto;
+    border: 0;
+    border-radius: 18px 18px 0 0;
+  }
+  .scroll {
+    max-height: 48dvh;
+    padding: 20px 18px calc(22px + env(safe-area-inset-bottom));
+  }
+  .sheet[data-book] .scroll {
+    height: calc(50dvh - 54px - env(safe-area-inset-bottom));
+    padding-top: 0;
+    padding-bottom: 16px;
+  }
+  .sheet[data-book] h2 {
+    padding: 15px 40px 10px 0;
+  }
+  .pages {
+    padding-bottom: calc(3px + env(safe-area-inset-bottom));
+  }
+  .dialog[open] .sheet {
+    animation-name: sheetUp;
+  }
+}
+@keyframes sheetUp {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* Điện thoại nằm ngang: nhãn gọn lại, nút về bàn nép vào góc cho khỏi đè nhau */
+@media (max-height: 480px) {
+  .spot {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .back {
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    left: calc(14px + env(safe-area-inset-left));
+    translate: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page[data-ready] .canvas,
+  .spot {
+    transition: none;
+  }
+  .back,
+  .dialog[open] .sheet {
+    animation: none;
+  }
+}

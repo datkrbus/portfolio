@@ -149,10 +149,13 @@
 .card[data-open] .flipper {
   transform: rotateY(180deg);
 }
-.back {
-  border: 1px solid rgb(216 180 106 / 60%);
-  box-shadow: 0 2px 6px rgb(0 0 0 / 50%);
-  background:
+/* Mặt lưng từng bộ: dùng chung cho bài trên bàn và ô mẫu trong bảng chọn bộ */
+.look {
+  --back-edge: rgb(216 180 106 / 60%);
+  --back-line: rgb(216 180 106 / 32%);
+}
+.look[data-deck="rws"] {
+  --back:
     radial-gradient(
       circle at 50% 50%,
       transparent 0 18%,
@@ -175,12 +178,11 @@
       rgb(216 180 106 / 12%) 10px 11px
     ),
     linear-gradient(160deg, #33265e, #181129);
-  outline: 1px solid rgb(216 180 106 / 32%);
-  outline-offset: -6px;
 }
 /* Bộ Marseille: lưng đỏ sẫm, ô trám kiểu "tarotage" thế kỷ 18 */
-.page[data-deck="marseille"] .back {
-  background:
+.look[data-deck="marseille"] {
+  --back-edge: rgb(240 223 184 / 65%);
+  --back:
     radial-gradient(circle at 50% 50%, #f0dfb8 0 1.4px, transparent 1.9px) 0 0 /
       14px 14px,
     repeating-linear-gradient(
@@ -194,7 +196,19 @@
       rgb(240 223 184 / 38%) 9px 9.9px
     ),
     linear-gradient(160deg, #7d2420, #4a1010);
-  border-color: rgb(240 223 184 / 65%);
+}
+/* Bộ Công Sở: vịt cao su giữa các ký hiệu code */
+.look[data-deck="office"] {
+  --back-edge: rgb(47 181 165 / 70%);
+  --back-line: transparent;
+  --back: url("/tarot-office/back.webp") center / 100% 100%, #12343f;
+}
+.back {
+  border: 1px solid var(--back-edge);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 50%);
+  background: var(--back);
+  outline: 1px solid var(--back-line);
+  outline-offset: -6px;
 }
 .front {
   transform: rotateY(180deg);
@@ -217,8 +231,31 @@
   background: #f3eee4;
 }
 .img[data-reversed],
+.named[data-reversed],
 .fallback[data-reversed] {
   transform: rotate(180deg);
+}
+/* Lá có tên viết đè lên dải trống dưới tranh; cỡ chữ theo bề ngang lá */
+.named {
+  position: relative;
+  display: block;
+  height: 100%;
+  container-type: size;
+}
+.named .img {
+  transform: none;
+}
+.named span {
+  position: absolute;
+  inset: 87% 4% 1.5%;
+  display: grid;
+  place-items: center;
+  color: #1d2340;
+  font:
+    700 7.6cqw/1.1 system-ui,
+    sans-serif;
+  text-align: center;
+  text-wrap: balance;
 }
 .fallback {
   display: grid;
@@ -354,6 +391,56 @@
 .panel .choice button {
   flex: 1;
 }
+/* Bảng chọn bộ bài: nằm ngay trên thanh dưới */
+.deckBtn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.bar .deckBtn {
+  justify-self: center;
+}
+.deckBtn svg {
+  width: 11px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.decks {
+  inset: auto 0 calc(58px + env(safe-area-inset-bottom));
+  width: min(360px, 100vw - 20px);
+  margin-inline: auto;
+}
+.decks > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.decks button {
+  padding: 8px 6px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.decks button[aria-pressed="true"] {
+  border-color: var(--gold);
+}
+.decks .look {
+  display: block;
+  width: 70px;
+  max-width: 100%;
+  margin: 0 auto 8px;
+}
+.decks .back {
+  display: block;
+  aspect-ratio: 7 / 12;
+  border-radius: 7px;
+}
 .swatches {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -396,6 +483,7 @@
 .btn:focus-visible,
 .choice button:focus-visible,
 .swatches button:focus-visible,
+.decks button:focus-visible,
 .gear:focus-visible,
 .close:focus-visible {
   outline: 2px solid var(--gold);
@@ -430,6 +518,7 @@
 }
 .meaningCard {
   position: relative;
+  outline: none;
   display: grid;
   grid-template-columns: 200px 1fr;
   gap: 24px;
@@ -461,60 +550,6 @@
   color: var(--ink);
   background: var(--gold-soft);
 }
-.cardName {
-  font-size: clamp(22px, 5vw, 30px);
-  font-weight: 400;
-  margin: 2px 40px 14px 0;
-  line-height: 1.2;
-}
-.cardName span {
-  display: block;
-  margin-top: 6px;
-  color: var(--gold);
-  font:
-    600 12px/1.4 system-ui,
-    sans-serif;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-}
-.meaningText {
-  font-size: 17px;
-  line-height: 1.7;
-}
-.cite {
-  margin-top: 8px;
-  color: var(--muted);
-  font:
-    13px/1.4 system-ui,
-    sans-serif;
-}
-.cite a,
-.art a {
-  color: inherit;
-  text-underline-offset: 3px;
-}
-.art {
-  margin-top: 16px;
-  color: var(--muted);
-  font:
-    12px/1.5 system-ui,
-    sans-serif;
-}
-.other {
-  margin-top: 16px;
-  font:
-    14px/1.6 system-ui,
-    sans-serif;
-  color: var(--muted);
-}
-.other summary {
-  cursor: pointer;
-  color: var(--ink);
-}
-.other p {
-  margin-top: 6px;
-}
-
 /* Điện thoại: hộp ý nghĩa thành bottom sheet */
 @media (max-width: 599px) {
   .dialog {

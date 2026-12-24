@@ -1,0 +1,135 @@
+/* Dùng các biến màu --ink, --muted, --gold của trang chứa nó. */
+.name {
+  font-family: inherit;
+  letter-spacing: normal;
+  font-size: clamp(22px, 5vw, 30px);
+  font-weight: 400;
+  margin: 2px 40px 14px 0;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.name span {
+  display: block;
+  margin-top: 6px;
+  color: var(--gold);
+  font:
+    600 12px/1.4 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.text {
+  font-size: 17px;
+  line-height: 1.7;
+}
+.cite {
+  margin-top: 8px;
+  color: var(--muted);
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+}
+/* Mục lục trong sách */
+.contents {
+  margin-top: 14px;
+  border-top: 1px solid rgb(216 180 106 / 22%);
+}
+.contents details {
+  border-bottom: 1px solid rgb(216 180 106 / 22%);
+}
+.contents summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 11px 2px;
+  font-size: 16px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.contents summary::-webkit-details-marker {
+  display: none;
+}
+.contents small {
+  color: var(--muted);
+  font:
+    12.5px/1.35 system-ui,
+    sans-serif;
+}
+.contents details[open] summary {
+  color: var(--gold);
+}
+.contents ol {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 10px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.contents button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 5px 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font:
+    14px/1.3 system-ui,
+    sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.contents button:hover {
+  color: var(--gold);
+}
+.contents button span {
+  flex: none;
+  min-width: 26px;
+  color: var(--gold);
+  font-size: 12px;
+}
+.cite a,
+.art a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.art {
+  margin-top: 16px;
+  color: var(--muted);
+  font:
+    12px/1.5 system-ui,
+    sans-serif;
+}
+.other {
+  margin-top: 16px;
+  font:
+    14px/1.6 system-ui,
+    sans-serif;
+  color: var(--muted);
+}
+.other summary {
+  list-style: none;
+  cursor: pointer;
+  color: var(--ink);
+}
+.other summary::-webkit-details-marker {
+  display: none;
+}
+/* Mũi tên bằng chữ: tam giác có sẵn của trình duyệt là hình vẽ, lần đầu hiện ra
+   thì card đồ hoạ phải dựng riêng một shader và cả phòng khựng lại. */
+.other summary::before {
+  content: "▸";
+  display: inline-block;
+  width: 1.1em;
+}
+.other[open] summary::before {
+  content: "▾";
+}
+.other p {
+  margin-top: 6px;
+}
